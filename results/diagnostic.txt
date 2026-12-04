@@ -1,0 +1,100 @@
+Diagnostika pexeso N=64, 4000 her/konfig, seed 20260101, strany stridany.
+
+FIFO k=8 lazy(A) vs honest(B)   (A=lazy vyhra 69.1 %, remiza 9.1 %)
+  metrika/hra      lazy   honest
+  par known        6.50     0.00
+  par first       11.78    12.43
+  par lucky        0.04     1.26
+  pary celkem     18.31    13.69
+  tahy            52.19    47.53
+  otoceni        104.37    95.06
+  dary             6.50     0.00
+  pamet/tah        6.73     6.52
+
+DECAY h=8 lazy(A) vs honest(B)   (A=lazy vyhra 34.1 %, remiza 13.1 %)
+  metrika/hra      lazy   honest
+  par known        6.32     4.22
+  par first        8.64    10.02
+  par lucky        0.35     2.44
+  pary celkem     15.31    16.69
+  tahy            68.20    69.48
+  otoceni        136.40   138.96
+  dary             6.23     2.43
+  pamet/tah        4.16     4.31
+
+DECAY h=32 lazy(A) vs honest(B)   (A=lazy vyhra 37.3 %, remiza 11.4 %)
+  metrika/hra      lazy   honest
+  par known        6.80     4.27
+  par first        8.50    11.08
+  par lucky        0.14     1.21
+  pary celkem     15.44    16.56
+  tahy            38.39    39.39
+  otoceni         76.78    78.77
+  dary             6.39     2.33
+  pamet/tah        7.32     7.56
+
+DECAY h=200 lazy(A) vs honest(B)   (A=lazy vyhra 49.6 %, remiza 8.7 %)
+  metrika/hra      lazy   honest
+  par known        5.64     1.61
+  par first       10.91    13.14
+  par lucky        0.04     0.65
+  pary celkem     16.60    15.40
+  tahy            30.64    29.34
+  otoceni         61.28    58.68
+  dary             5.16     1.07
+  pamet/tah       10.43     9.89
+
+DECAY h=8 honest(A) vs honest(B)   (A=honA vyhra 43.6 %, remiza 13.2 %)
+  metrika/hra      honA     honB
+  par known        6.76     6.75
+  par first        7.39     7.33
+  par lucky        1.87     1.89
+  pary celkem     16.03    15.97
+  tahy            54.10    54.05
+  otoceni        108.20   108.09
+  dary             5.41     5.38
+  pamet/tah        4.48     4.48
+
+FIFO k=8 honest(A) vs honest(B)   (A=honA vyhra 44.7 %, remiza 10.6 %)
+  metrika/hra      honA     honB
+  par known        5.08     5.07
+  par first        9.88     9.95
+  par lucky        1.00     1.01
+  pary celkem     15.97    16.03
+  tahy            42.70    42.75
+  otoceni         85.39    85.49
+  dary             5.08     5.07
+  pamet/tah        6.60     6.59
+
+V1 DECAY h=8 lazy-known bez zapominani   (A=lazy vyhra 26.0 %, remiza 11.4 %)
+  metrika/hra      lazy   honest
+  par known        6.07     4.96
+  par first        8.13    10.32
+  par lucky        0.31     2.20
+  pary celkem     14.51    17.49
+  tahy            58.90    61.75
+  otoceni        117.79   123.50
+  dary             5.97     2.82
+  pamet/tah        4.47     4.97
+
+V2 DECAY h=8 honest bez lucky   (A=lazy vyhra 66.8 %, remiza 11.8 %)
+  metrika/hra      lazy   honest
+  par known        8.31     4.32
+  par first        8.90     9.96
+  par lucky        0.50     0.00
+  pary celkem     17.72    14.28
+  tahy            72.27    69.05
+  otoceni        144.53   138.10
+  dary             8.21     2.47
+  pamet/tah        4.08     4.33
+
+V3 DECAY h=8 zapominani 1x za tah   (A=lazy vyhra 34.7 %, remiza 13.3 %)
+  metrika/hra      lazy   honest
+  par known        6.74     4.54
+  par first        8.40    10.46
+  par lucky        0.20     1.66
+  pary celkem     15.34    16.66
+  tahy            47.82    49.04
+  otoceni         95.65    98.08
+  dary             6.50     2.58
+  pamet/tah        5.74     6.07

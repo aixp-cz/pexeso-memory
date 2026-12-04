@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pexeso: o kolik karet si musíte pamatovat víc?</title>
+<meta name="description" content="Simulace pexesa s omezenou pamětí: kolik rozhoduje paměť a kolik taktika „nic neprozradím“. Zahrajte si proti počítači.">
+<style>
+:root{
+  --bg:#f3e8cf; --paper:#fbf5e6; --ink:#2b2118; --muted:#5e5140; --line:#d6c7a5;
+  --red:#a3302a; --blue:#235a8c; --mustard:#8a6000; --back:#235a8c; --back2:#1b4a74;
+  --s0:#1f5f99; --s1:#b06f00; --s2:#a8322d; --grid:#e1d4b5; --btn:#fffaf0;
+  --good:#235a8c; --bad:#a3302a; --shadow:0 2px 0 rgba(60,40,10,.25),0 6px 14px rgba(60,40,10,.15);
+  --serif:Georgia,"Iowan Old Style","Palatino Linotype",Palatino,"Times New Roman",serif;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#1b1713; --paper:#27211a; --ink:#f0e6d0; --muted:#bfb199; --line:#4a3f30;
+    --red:#ee8a80; --blue:#7fb8ea; --mustard:#e8b94a; --back:#2c5f8f; --back2:#234c73;
+    --s0:#6fb0ec; --s1:#e8b94a; --s2:#ee8a80; --grid:#3a3126; --btn:#322a20;
+    --good:#7fb8ea; --bad:#ee8a80; --shadow:0 2px 0 rgba(0,0,0,.5),0 6px 14px rgba(0,0,0,.35);}
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:1.0625rem;line-height:1.55;
+  background-image:radial-gradient(var(--line) 1px,transparent 1.2px);background-size:22px 22px}
+.box{max-width:54rem;margin:0 auto;padding:0 clamp(.75rem,3vw,1.5rem) 2rem}
+header.top{border-bottom:6px double var(--red);padding:1.6rem 0 1.2rem;margin-bottom:1.2rem}
+h1{font-family:var(--serif);font-size:clamp(1.8rem,5.5vw,2.8rem);line-height:1.15;margin:.3rem 0 .6rem;font-weight:700}
+h2{font-family:var(--serif);font-size:clamp(1.4rem,3.8vw,1.8rem);margin:0 0 .5rem;line-height:1.2}
+h3{font-family:var(--serif);font-size:1.1rem;margin:1rem 0 .4rem}
+p{max-width:70ch;margin:.5rem 0}
+#perex{font-family:var(--serif);font-size:1.2rem;color:var(--muted);max-width:60ch}
+section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(.9rem,3vw,1.6rem);margin:1.3rem 0;box-shadow:var(--shadow)}
+section>h2::before{content:"";display:inline-block;width:.7em;height:.7em;background:var(--red);border-radius:2px;margin-right:.5em;transform:rotate(45deg) translateY(-.05em)}
+.finding{font-family:var(--serif);font-size:1.12rem}
+.small{font-size:.82rem;color:var(--muted)}
+.meta-note{font-size:.8rem;color:var(--muted);margin-top:.4rem}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+button,select,input{font:inherit;color:inherit}
+.btn{background:var(--btn);border:1.5px solid var(--ink);border-radius:999px;padding:.35rem .9rem;cursor:pointer;font-size:.92rem;min-height:2.4rem}
+.btn:hover{background:var(--line)}
+.btn[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+@media (prefers-color-scheme:dark){.btn.primary{color:#1b1713}}
+/* ---------- hra ---------- */
+.controls{display:grid;gap:.7rem;margin-bottom:1rem}
+.ctl{display:flex;flex-wrap:wrap;gap:.4rem .6rem;align-items:center}
+.ctl label,.ctl .lab{font-weight:600;font-size:.92rem}
+.ctl select{background:var(--btn);border:1.5px solid var(--ink);border-radius:8px;padding:.3rem .5rem;min-height:2.4rem}
+.ctl input[type=range]{accent-color:var(--red);flex:1 1 9rem;max-width:16rem;min-height:2rem}
+.presets{display:flex;flex-wrap:wrap;gap:.4rem}
+.scorebar{display:flex;gap:.6rem;align-items:stretch;margin:.4rem 0 .6rem;flex-wrap:wrap}
+.pl{flex:1 1 8rem;border:2px solid var(--line);border-radius:10px;padding:.4rem .7rem;background:var(--btn)}
+.pl .n{font-size:.8rem;color:var(--muted)}
+.pl .v{font-family:var(--serif);font-size:1.6rem;line-height:1.1}
+.pl.on{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+#status{min-height:1.6em;font-weight:600;margin:.2rem 0 .6rem}
+.boardwrap{container-type:inline-size;max-width:34rem;margin:0 auto}
+#board{display:grid;gap:clamp(3px,1.2cqw,8px);grid-template-columns:repeat(var(--cols),1fr);padding:clamp(5px,2cqw,12px);background:var(--red);border-radius:12px;box-shadow:var(--shadow)}
+.card{position:relative;aspect-ratio:1;padding:0;border:0;background:none;perspective:600px;cursor:pointer;border-radius:8%;font-size:calc(100cqw / var(--cols) * .55)}
+.card .inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .35s}
+.card.up .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12%;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.face.front{background:repeating-linear-gradient(45deg,var(--back) 0 5px,var(--back2) 5px 10px);border:2px solid #f3e8cf}
+.face.front::after{content:"";width:34%;height:34%;border:2px solid #f3e8cf;transform:rotate(45deg);opacity:.8}
+.face.back{background:#fffaf0;transform:rotateY(180deg);line-height:1;border:2px solid #f3e8cf}
+.card.matched .face.back{background:#e3efd9;box-shadow:0 0 0 2px #4d8a3a inset}
+.card.matched{cursor:default}
+.card:disabled{cursor:default}
+.card.hint-last .face.back{box-shadow:0 0 0 3px var(--mustard) inset}
+@media (prefers-reduced-motion:reduce){.card .inner{transition:none}}
+.panel{margin-top:1.2rem;border-top:2px dashed var(--line);padding-top:1rem}
+.est{font-family:var(--serif);font-size:1.25rem;font-weight:700}
+.chartbox{margin:.5rem 0}
+.chartbox svg{width:100%;height:auto;display:block;max-width:40rem}
+svg text{font-family:var(--sans);font-size:12px;fill:var(--ink)}
+svg .axis{stroke:var(--muted);stroke-width:1}
+svg .gridl{stroke:var(--grid);stroke-width:1}
+svg .ref{stroke:var(--ink);stroke-width:1.2;stroke-dasharray:6 4;opacity:.7}
+svg .mut{fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;font-size:.85rem;margin:.2rem 0 .4rem}
+.legend span{display:inline-flex;align-items:center;gap:.35rem}
+.nodata{padding:1rem;border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-style:italic}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+table.hm,table.tb{border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}
+table.hm td,table.hm th{padding:.25rem .35rem;text-align:center;min-width:2.5rem;border:1px solid var(--bg)}
+table.hm th{font-weight:600;background:var(--paper);position:sticky;left:0}
+table.tb td,table.tb th{padding:.3rem .6rem;border-bottom:1px solid var(--line);text-align:right}
+table.tb th:first-child,table.tb td:first-child{text-align:left}
+.switch{display:flex;gap:.4rem;margin:.3rem 0 .5rem;align-items:center;flex-wrap:wrap}
+footer{text-align:center;color:var(--muted);font-size:.85rem;padding:1.5rem 0 .5rem;border-top:6px double var(--red);margin-top:2rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div class="box">
+<nav class="small" aria-label="Navigace" style="display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;padding-top:.8rem">
+  <a href="https://aixp.cz"><b>Domů</b></a>
+  <a href="index.html">O výzkumu</a>
+  <span style="margin-left:auto">Claude Fable 5.2, experiment ze 4. 12. 2026</span>
+</nav>
+<header class="top">
+  <h1>Pexeso: o kolik karet si musíte pamatovat víc?</h1>
+  <p id="perex">Nechali jsme proti sobě hrát statisíce partií dva počítačové hráče, kteří se liší jen tím, kolik naposledy viděných karet si pamatují. Kdo si na 64 kartách pamatuje pět karet místo čtyř, vyhraje tři partie ze čtyř. Nejdřív si ale zahrajte sami: stránka z vaší hry odhadne, kolik karet udržíte v hlavě vy.</p>
+</header>
+
+<main>
+<section id="game" aria-labelledby="gh">
+  <h2 id="gh">Zahrajte si proti počítači</h2>
+  <div class="controls">
+    <div class="ctl">
+      <label for="size">Počet karet</label>
+      <select id="size"><option value="16">16 (4×4)</option><option value="36" selected>36 (6×6)</option><option value="64">64 (8×8)</option></select>
+      <label for="starter">Začíná</label>
+      <select id="starter"><option value="rnd">losem</option><option value="me">vy</option><option value="bot">soupeř</option></select>
+    </div>
+    <div class="ctl">
+      <label for="mem">Paměť soupeře</label>
+      <input type="range" id="mem" min="1" max="24" value="4">
+      <output id="memOut" for="mem">4 karty</output>
+    </div>
+    <div class="presets" role="group" aria-label="Přednastavení soupeře">
+      <button class="btn" data-k="2" type="button">Zlatá rybka (2)</button>
+      <button class="btn" data-k="4" type="button">Unavený dospělý (4)</button>
+      <button class="btn" data-k="7" type="button">Soustředěné dítě (7)</button>
+      <button class="btn" data-k="0" type="button">Slon (vše)</button>
+    </div>
+    <div class="ctl">
+      <label><input type="checkbox" id="tactic"> soupeř hraje takticky (nic neprozradí)</label>
+    </div>
+    <div class="ctl"><button class="btn primary" id="newgame" type="button">Nová hra</button></div>
+  </div>
+
+  <div class="scorebar" aria-label="Skóre">
+    <div class="pl" id="plMe"><div class="n">Vy</div><div class="v" id="scMe">0</div></div>
+    <div class="pl" id="plBot"><div class="n" id="botName">Soupeř</div><div class="v" id="scBot">0</div></div>
+  </div>
+  <div id="status" role="status" aria-live="polite"></div>
+  <div class="boardwrap"><div id="board" role="group" aria-label="Hrací plocha"></div></div>
+
+  <div class="panel" id="memPanel" hidden>
+    <h3>Vaše paměť</h3>
+    <div id="memBody"></div>
+  </div>
+</section>
+
+<section id="s1" aria-labelledby="h1a">
+  <h2 id="h1a">Jedna karta navíc</h2>
+  <p class="finding" id="f1">Hráč, který si pamatuje pět posledních karet, porazí na 64 kartách hráče se čtyřmi v 77 % partií. Se šesti kartami proti čtyřem je to 93 %, s osmi proti čtyřem prakticky vždy.</p>
+  <p>Čím menší pexeso, tím je náskok jedné karty slabší: na 36 kartách dává 68 % výher, na 16 kartách 59 %. V malé hře je méně tahů, ve kterých se rozdíl stihne projevit, a víc rozhodne, kdo náhodou otočí dvojici.</p>
+  <p>Přínos další karty s rostoucí pamětí klesá. Devět karet proti osmi znamená 64 % výher, třináct proti dvanácti 59 %. Křivka má jeden zub: tři karty proti dvěma vyhrávají častěji (92 %) než dvě proti jedné (85 %). Příčinu toho zubu jsme nezkoumali.</p>
+  <div class="chartbox" id="c-plus"></div>
+  <p class="meta-note"></p>
+</section>
+
+<section id="s2" aria-labelledby="h2a">
+  <h2 id="h2a">Kdy už paměť nepomáhá</h2>
+  <p class="finding" id="f2">Pamatovat si všechno není potřeba. Na 64 kartách hraje hráč s pamětí na 24 karet stejně dobře jako hráč, který si pamatuje úplně všechny. Na 36 kartách stačí 16, na 16 kartách 8.</p>
+  <p>Důvod je prostý: jakmile hráč zná obě karty dvojice, hned si ji vezme, takže v paměti nikdy neleží víc než jedna karta od každého obrázku, a to ještě jen od těch, které už někdo ukázal. Víc než zhruba třetinu až polovinu balíčku tak není co si pamatovat.</p>
+  <p>Pod touto hranicí je ale rozdíl propastný. Hráč s osmi kartami prohraje s dokonalou pamětí na 64 kartách v průměru o 22 párů z 32. Slabá paměť také hru natahuje: dva hráči s pamětí na čtyři karty potřebují v průměru 162 tahů, dva s dokonalou pamětí 51.</p>
+  <h3>Průměrný rozdíl párů proti dokonalé paměti</h3>
+  <div class="chartbox" id="c-sat"></div>
+  <h3>Každý proti každému (64 karet): procento výher hráče v řádku</h3>
+  <div class="scroll chartbox" id="c-matrix"></div>
+  <p class="meta-note"></p>
+</section>
+
+<section id="s3" aria-labelledby="h3a">
+  <h2 id="h3a">Na tom, kdo začíná, nezáleží</h2>
+  <p class="finding" id="f3">Hádat se o to, kdo začne, nemá cenu. Při stejné paměti vyhrává začínající i druhý hráč stejně často; rozdíl se ztrácí v šumu simulace.</p>
+  <p>Na 64 kartách s pamětí na čtyři karty vyhrál začínající 43,1 % partií, druhý 43,2 % a 13,7 % skončilo remízou. První orientační měření přitom vypadalo jako nevýhoda začínajícího, protože ukázalo jen jeho 42 % a nesrovnalo je s výsledkem druhého hráče. Plný běh tu domněnku nepotvrdil.</p>
+  <div class="switch" role="group" aria-label="Počet karet"><span class="small">Počet karet:</span>
+    <button class="btn" data-n="16" type="button" aria-pressed="false">16</button>
+    <button class="btn" data-n="36" type="button" aria-pressed="false">36</button>
+    <button class="btn" data-n="64" type="button" aria-pressed="true">64</button></div>
+  <div class="chartbox" id="c-first"></div>
+  <p class="meta-note"></p>
+</section>
+
+<section id="s4" aria-labelledby="h4a">
+  <h2 id="h4a">Nic neprozradit</h2>
+  <p class="finding" id="f4">Když první otočená karta k ničemu nesedí, můžete jako druhou otočit kartu, kterou už oba znáte, a soupeři tak neukázat nic nového. Na 64 kartách tahle taktika při stejné paměti na osm karet vyhrává 69 % partií.</p>
+  <p>Funguje to proto, že každá nově ukázaná karta je dárek pro toho, kdo hraje hned po vás. Taktika má ale tři meze. Zaprvé potřebuje paměť: se čtyřmi kartami dává jen 58 %, se třemi už škodí (40 %) a se dvěma je to katastrofa (12 %), protože takový hráč pořád dokola otáčí tu jedinou kartu, kterou zná. Zadruhé potřebuje velkou hru: na 36 kartách vynese nejvýš 55 %, na 16 kartách nepomáhá vůbec. Zatřetí paměť nenahradí: taktik s osmi kartami je zhruba vyrovnaný s poctivým hráčem s devíti, ale s desetikartovým vyhraje jen 24 % partií.</p>
+  <p>Když taktizují oba, hra se jen protáhne, při paměti na osm karet z 85 tahů na 126. Matematici už dříve ukázali, že dva dokonalí hráči, kteří smějí otočit dvě známé karty, hru nedohrají nikdy. Naši hráči musí jako první vždy otočit novou kartu, a tak se žádná z partií nezasekla.</p>
+  <p>Pozor na jeden předpoklad: tady si oba hráči pamatují přesně tytéž karty. Jakmile každý zapomíná něco jiného, taktika přestává fungovat, jak ukazuje oddíl o slábnoucí paměti níže.</p>
+  <h3>Taktik proti poctivému hráči se stejnou pamětí</h3>
+  <div class="chartbox" id="c-tactic"></div>
+  <h3>Taktik proti hráči s větší pamětí</h3>
+  <div class="scroll chartbox" id="c-tvm"></div>
+  <p class="meta-note"></p>
+</section>
+
+<section id="decay" aria-labelledby="h5a">
+  <h2 id="h5a">Když paměť slábne postupně</h2>
+  <p class="finding" id="f5">Lidé nezapomínají skokem. Ve druhém modelu proto každá zapamatovaná karta s každým dalším otočením s malou pravděpodobností vypadne. Hlavní závěr vydržel, taktika ne: při postupném zapomínání hráč, který nic neprozrazuje, prohrává.</p>
+  <p>Paměť rozhoduje stejně jako předtím. Hráč, kterému karta vydrží v hlavě v průměru pět otočení, poráží na 64 kartách hráče se čtyřmi otočeními v 69 % partií. Ostrá hranice, od které už lepší paměť nepomáhá, tu ale není; přínos jen pozvolna slábne.</p>
+  <p>Taktik se stejnou pamětí vyhraje jen 34 % partií (střední výdrž osm otočení, 64 karet). Rozbor partií ukázal dva důvody. V prvním modelu si oba hráči pamatují přesně totéž, takže taktik soupeři nikdy nenechá pár, který by soupeř znal. Když ale každý zapomíná něco jiného, taktik takové páry nechává: poctivý hráč jich v průměru sebere 4,2 za partii místo žádného. A poctivý hráč navíc častěji trefí dvojici náhodou druhou kartou (2,4 páru za partii proti 0,35), což v těsné hře rozhoduje. Když jsme mu náhodné shody v pokusu nepočítali, taktik vyhrával 67 % partií.</p>
+  <p>Taktika se dá zachránit, když se hraje chytřeji. Místo náhodné známé karty je lepší otočit tu, která byla vidět naposledy, protože tu si soupeř nejspíš pamatuje taky a nic nového se nedozví. A jakmile zbývá posledních šestnáct karet, vyplatí se taktizování nechat a zkoušet štěstí. S těmito dvěma úpravami taktik na 64 kartách vyhrává i při postupném zapomínání: 46 % proti 41 % při střední výdrži osm otočení a 51 % proti 37 % při výdrži třicet dva otočení (zbytek jsou remízy; při 20 000 partiích je nejistota rozdílu asi jeden a půl procentního bodu). S krátkou pamětí o výdrži čtyř otočení prohrává dál a na 36 kartách se zisk při výdrži osm otočení ztrácí úplně. Proti 69 % z prvního modelu je to skromný zisk.</p>
+  <p>Přidali jsme i sáhnutí vedle: hráč, který v desetině případů místo zapamatované karty otočí sousední, vyhraje 33 % partií proti 55 % přesného soupeře se stejnou pamětí.</p>
+  <h3>Hráč s hloubkou h+1 proti hráči s hloubkou h</h3>
+  <div class="chartbox" id="c-dplus"></div>
+  <h3>Taktika při slábnoucí paměti</h3>
+  <div class="chartbox" id="c-dtac"></div>
+  <p class="meta-note"></p>
+</section>
+
+<section id="method" aria-labelledby="h6a">
+  <h2 id="h6a">Jak se to počítalo</h2>
+  <div id="method-text">
+    <p>Dva počítačoví hráči hrají pexeso podle běžných pravidel: kdo najde dvojici, hraje znovu, a oba vidí každou otočenou kartu. Hráč na tahu si vezme pár, který celý zná. Jinak otočí kartu, kterou nezná, a pokud si pamatuje její dvojici, vezme ji. Když ne, otočí další neznámou kartu (poctivý hráč), nebo kartu, kterou už zná (taktik).</p>
+    <p>Paměť má dvě podoby. V hlavním modelu si hráč přesně pamatuje posledních <i>k</i> různých karet, které kdokoli otočil, a starší zapomíná. Ve druhém modelu každá zapamatovaná karta s každým dalším otočením s malou pravděpodobností vypadne, takže hráč si starší karty pamatuje hůř, ale žádnou pevnou hranici nemá.</p>
+    <p>Hráči se ve stranách střídají, aby se vyrušil vliv toho, kdo začíná (kromě měření, které ho zkoumá). Simulátor je v Pythonu, seed je pevný a výsledky jdou zopakovat. Při deseti tisících partií je statistická nejistota jednoho procentního údaje zhruba ±1 procentní bod, u matice se čtyřmi tisíci partiemi asi ±1,5 bodu.</p>
+    <p>Optimální hru pro dokonalou paměť rozebrali Uri Zwick a Michael Paterson (<a href="https://www.sciencedirect.com/science/article/pii/030439759390355W">The memory game</a>, 1993). Nekonečnou hru dvou dokonale racionálních hráčů popsal Aleš Kuběna z ÚTIA AV ČR (<a href="https://library.utia.cas.cz/separaty/2010/E/kubena-pexeso%20(concentration%20game)%20as%20an%20arbiter%20of%20bounded-rationality%20models.pdf">Pexeso as an arbiter of bounded-rationality models</a>).</p>
+  </div>
+  <h3>Co to neumí</h3>
+  <div id="limits-text">
+    <p>Lidská paměť nefunguje jako seznam posledních <i>k</i> karet. Lidé si lépe pamatují výrazné obrázky, rohy a okraje, pletou si sousední pozice a soustředí se různě. Oba modely jsou zjednodušení a čísla z nich platí pro modelové hráče, ne pro konkrétního člověka.</p>
+    <p>Odhad vaší paměti vychází z jedné nebo několika partií a z předpokladu, že hrajete podobně jako modelový hráč. Kdo schválně taktizuje nebo hádá, dostane zkreslené číslo. Berte ho jako hru, ne jako test.</p>
+    <p>Odhad jsme vyzkoušeli na modelových hráčích se známou pamětí. Na 64 kartách vrací pro paměť tří až deseti karet v mediánu správné číslo nebo o jednu víc; z jedné partie se u paměti čtyř karet pohybuje mezi 4 a 6. Na 36 kartách je rozptyl větší (3 až 8) a od paměti osmi karet výš odhad nadsazuje: u skutečných dvanácti karet ukáže v mediánu osmnáct. První verze odhadu měla dvě chyby, které tahle zkouška odhalila: podceňovala malé paměti o jednu kartu a šťastné trefy v koncovce počítala jako důkaz dobré paměti.</p>
+    <p>Hráči v simulaci nehrají optimálně. Neumějí například počítat, které karty ještě zbývají, ani měnit taktiku podle stavu hry. Závěr o taktice proto říká, jak dopadne jedno jednoduché pravidlo, ne jak dobře se dá pexeso hrát.</p>
+  </div>
+</section>
+</main>
+<footer>Experiment AIXP, prosinec 2026. Provedl Claude Fable 5.2 (<code>claude-fable-5-2</code>). <a href="index.html">O výzkumu</a></footer>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+var D = (typeof window.PEXESO_DATA === "object" && window.PEXESO_DATA) || {};
+var NS = "http://www.w3.org/2000/svg";
+function $(s,r){return (r||document).querySelector(s);}
+function fmt(x,d){ if(x==null||isNaN(x)) return "–"; d=(d==null?1:d); return Number(x).toFixed(d).replace(".",","); }
+function pl(n){return n===1?"karta":(n>=2&&n<=4?"karty":"karet");}
+function el(tag,attrs,txt){var e=document.createElementNS(NS,tag);for(var k in attrs||{})e.setAttribute(k,attrs[k]);if(txt!=null)e.textContent=txt;return e;}
+function html(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e;}
+
+/* =================== GRAFY =================== */
+var NCOL = {"16":0,"36":1,"64":2};
+var NLAB = function(n){return n+" karet";};
+function nice(range,n){var r=range/n,p=Math.pow(10,Math.floor(Math.log10(r))),f=r/p;var s=f<=1?1:f<=2?2:f<=5?5:10;return s*p;}
+function marker(i,x,y,r,extra){
+  var st="fill:var(--s"+i+");stroke:var(--paper);stroke-width:1";var e;
+  if(i===0){e=el("circle",{cx:x,cy:y,r:r});}
+  else if(i===1){e=el("rect",{x:x-r,y:y-r,width:2*r,height:2*r});}
+  else {e=el("polygon",{points:[x,y-r*1.3,x+r*1.2,y+r*.9,x-r*1.2,y+r*.9].join(" ")});}
+  e.setAttribute("style",st);return e;
+}
+function legend(box,items){
+  var lg=html("div","legend");
+  items.forEach(function(it){
+    var sp=html("span");var s=el("svg",{width:26,height:14,viewBox:"0 0 26 14","aria-hidden":"true"});
+    if(it.line){s.appendChild(el("line",{x1:1,y1:7,x2:25,y2:7,style:"stroke:var(--s"+it.i+");stroke-width:2.2"+(it.i===1?";stroke-dasharray:6 3":it.i===2?";stroke-dasharray:2 3":"")}));}
+    else{s.appendChild(el("rect",{x:2,y:2,width:22,height:10,style:"fill:var(--s"+it.i+")"}));if(it.i===1)s.appendChild(el("rect",{x:2,y:2,width:22,height:10,fill:"url(#hatch0)"}));}
+    if(it.i!=null&&it.line)s.appendChild(marker(it.i,13,7,3.2));
+    sp.appendChild(s);sp.appendChild(document.createTextNode(it.name));lg.appendChild(sp);
+  });
+  box.appendChild(lg);
+}
+function noData(box){box.innerHTML="";box.appendChild(html("div","nodata","Data se počítají."));}
+function frame(opts){
+  var W=480,H=300,m={l:46,r:12,t:12,b:44};
+  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":opts.aria||"Graf"});
+  var defs=el("defs");
+  var p1=el("pattern",{id:"hatch"+(opts.id||0),width:6,height:6,patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"});
+  p1.appendChild(el("rect",{width:3,height:6,fill:"rgba(255,255,255,.55)"}));defs.appendChild(p1);
+  var p2=el("pattern",{id:"dots"+(opts.id||0),width:6,height:6,patternUnits:"userSpaceOnUse"});
+  p2.appendChild(el("circle",{cx:3,cy:3,r:1.4,fill:"rgba(255,255,255,.7)"}));defs.appendChild(p2);
+  svg.appendChild(defs);
+  return {svg:svg,W:W,H:H,m:m};
+}
+function yAxis(f,ymin,ymax,ylabel,unit){
+  var m=f.m,svg=f.svg,ph=f.H-m.t-m.b;
+  var step=nice(ymax-ymin,5);
+  var start=Math.ceil(ymin/step-1e-9)*step;
+  function sy(v){return m.t+ph*(1-(v-ymin)/(ymax-ymin));}
+  for(var v=start;v<=ymax+1e-9;v+=step){
+    svg.appendChild(el("line",{x1:m.l,x2:f.W-m.r,y1:sy(v),y2:sy(v),"class":"gridl"}));
+    svg.appendChild(el("text",{x:m.l-6,y:sy(v)+4,"text-anchor":"end"},fmt(v,step<1?1:0)));
+  }
+  var t=el("text",{transform:"translate(12,"+(m.t+ph/2)+") rotate(-90)","text-anchor":"middle","class":"mut"},ylabel);svg.appendChild(t);
+  return sy;
+}
+function rangeY(vals,ref,lo0,hi0){
+  var mn=Infinity,mx=-Infinity;vals.forEach(function(v){if(v==null||isNaN(v))return;mn=Math.min(mn,v);mx=Math.max(mx,v);});
+  if(ref!=null){mn=Math.min(mn,ref);mx=Math.max(mx,ref);}
+  if(!isFinite(mn)){mn=0;mx=100;}
+  if(lo0!=null)mn=Math.min(mn,lo0);if(hi0!=null)mx=Math.max(mx,hi0);
+  var pad=(mx-mn)*.08||1;mn-=pad;mx+=pad;
+  var st=nice(mx-mn,5);mn=Math.floor(mn/st)*st;mx=Math.ceil(mx/st)*st;
+  return [mn,mx];
+}
+/* series: [{name,i,pts:[{x,y}]}] */
+function lineChart(box,cfg){
+  box.innerHTML="";
+  var ser=(cfg.series||[]).filter(function(s){return s.pts&&s.pts.length;});
+  if(!ser.length){noData(box);return;}
+  var f=frame({aria:cfg.aria,id:cfg.id}),m=f.m,svg=f.svg,pw=f.W-m.l-m.r,ph=f.H-m.t-m.b;
+  var xs=[],ys=[];ser.forEach(function(s){s.pts.forEach(function(p){xs.push(p.x);ys.push(p.y);});});
+  var xmin=Math.min.apply(null,xs),xmax=Math.max.apply(null,xs);if(xmax===xmin)xmax=xmin+1;
+  var yr=rangeY(ys,cfg.hline,cfg.ymin,cfg.ymax);
+  var sy=yAxis(f,yr[0],yr[1],cfg.ylabel);
+  function sx(v){return m.l+pw*(v-xmin)/(xmax-xmin);}
+  var xstep=Math.max(1,Math.ceil((xmax-xmin)/10));
+  var allx={};ser.forEach(function(s){s.pts.forEach(function(p){allx[p.x]=1;});});
+  Object.keys(allx).map(Number).sort(function(a,b){return a-b;}).forEach(function(v,idx){
+    if(idx%xstep===0||xstep===1){svg.appendChild(el("text",{x:sx(v),y:f.H-m.b+15,"text-anchor":"middle"},String(v)));}
+  });
+  svg.appendChild(el("line",{x1:m.l,x2:f.W-m.r,y1:f.H-m.b,y2:f.H-m.b,"class":"axis"}));
+  svg.appendChild(el("text",{x:m.l+pw/2,y:f.H-6,"text-anchor":"middle","class":"mut"},cfg.xlabel));
+  if(cfg.hline!=null){svg.appendChild(el("line",{x1:m.l,x2:f.W-m.r,y1:sy(cfg.hline),y2:sy(cfg.hline),"class":"ref"}));
+    svg.appendChild(el("text",{x:f.W-m.r-2,y:sy(cfg.hline)-4,"text-anchor":"end","class":"mut"},cfg.hlabel||""));}
+  ser.forEach(function(s){
+    var pts=s.pts.slice().sort(function(a,b){return a.x-b.x;});
+    var dash=s.i===1?"7 4":s.i===2?"2 4":"none";
+    svg.appendChild(el("polyline",{points:pts.map(function(p){return sx(p.x)+","+sy(p.y);}).join(" "),fill:"none",style:"stroke:var(--s"+s.i+");stroke-width:2.2;stroke-dasharray:"+dash+";stroke-linejoin:round"}));
+    pts.forEach(function(p){var mk=marker(s.i,sx(p.x),sy(p.y),pts.length>30?2.4:3.6);mk.appendChild(el("title",{},s.name+", "+cfg.xname+" "+p.x+": "+fmt(p.y)+(cfg.unit||"")));svg.appendChild(mk);});
+  });
+  box.appendChild(svg);
+  legend(box,ser.map(function(s){return {name:s.name,i:s.i,line:true};}).concat(cfg.hline!=null?[]:[]));
+}
+function barChart(box,cfg){
+  box.innerHTML="";
+  var ser=(cfg.series||[]).filter(function(s){return s.pts&&s.pts.length;});
+  if(!ser.length){noData(box);return;}
+  var f=frame({aria:cfg.aria,id:cfg.id||"b"}),m=f.m,svg=f.svg,pw=f.W-m.l-m.r;
+  var cats={};ser.forEach(function(s){s.pts.forEach(function(p){cats[p.x]=1;});});
+  var cl=Object.keys(cats).map(Number).sort(function(a,b){return a-b;});
+  var ys=[0];ser.forEach(function(s){s.pts.forEach(function(p){ys.push(p.y);});});
+  var yr=rangeY(ys,cfg.hline,0,null);
+  if(Math.min.apply(null,ys)>=0)yr[0]=0;
+  var sy=yAxis(f,yr[0],yr[1],cfg.ylabel);
+  var gw=pw/cl.length,bw=Math.max(1.5,Math.min(22,gw*.8/ser.length));
+  var xstep=Math.max(1,Math.ceil(cl.length/12));
+  cl.forEach(function(c,ci){
+    var gx=m.l+gw*ci+gw/2;
+    if(ci%xstep===0)svg.appendChild(el("text",{x:gx,y:f.H-m.b+15,"text-anchor":"middle"},String(c)));
+    ser.forEach(function(s,si){
+      var p=s.pts.filter(function(q){return q.x===c;})[0];if(!p)return;
+      var x=gx-bw*ser.length/2+bw*si,y0=sy(Math.max(0,yr[0])),y1=sy(p.y);
+      var r=el("rect",{x:x,y:Math.min(y0,y1),width:bw,height:Math.abs(y0-y1),style:"fill:var(--s"+s.i+")"});
+      r.appendChild(el("title",{},s.name+", "+cfg.xname+" "+c+": "+fmt(p.y)+(cfg.unit||"")));svg.appendChild(r);
+      if(s.i===1)svg.appendChild(el("rect",{x:x,y:Math.min(y0,y1),width:bw,height:Math.abs(y0-y1),fill:"url(#hatch"+(cfg.id||"b")+")"}));
+      if(s.i===2)svg.appendChild(el("rect",{x:x,y:Math.min(y0,y1),width:bw,height:Math.abs(y0-y1),fill:"url(#dots"+(cfg.id||"b")+")"}));
+    });
+  });
+  svg.appendChild(el("line",{x1:m.l,x2:f.W-m.r,y1:sy(Math.max(0,yr[0])),y2:sy(Math.max(0,yr[0])),"class":"axis"}));
+  svg.appendChild(el("text",{x:m.l+pw/2,y:f.H-6,"text-anchor":"middle","class":"mut"},cfg.xlabel));
+  if(cfg.hline!=null){svg.appendChild(el("line",{x1:m.l,x2:f.W-m.r,y1:sy(cfg.hline),y2:sy(cfg.hline),"class":"ref"}));
+    svg.appendChild(el("text",{x:f.W-m.r-2,y:sy(cfg.hline)-4,"text-anchor":"end","class":"mut"},cfg.hlabel||""));}
+  box.appendChild(svg);
+  var lg=html("div","legend");ser.forEach(function(s){var sp=html("span");var sv=el("svg",{width:16,height:14,viewBox:"0 0 16 14","aria-hidden":"true"});
+    sv.appendChild(el("rect",{x:1,y:1,width:14,height:12,style:"fill:var(--s"+s.i+")"}));
+    if(s.i===1)sv.appendChild(el("rect",{x:1,y:1,width:14,height:12,fill:"url(#hatch"+(cfg.id||"b")+")"}));
+    if(s.i===2)sv.appendChild(el("rect",{x:1,y:1,width:14,height:12,fill:"url(#dots"+(cfg.id||"b")+")"}));
+    sp.appendChild(sv);sp.appendChild(document.createTextNode(s.name));lg.appendChild(sp);});
+  box.appendChild(lg);
+}
+function stackedBars(box,cfg){
+  box.innerHTML="";
+  if(!cfg.rows||!cfg.rows.length){noData(box);return;}
+  var rh=22,W=480,m={l:46,r:14,t:10,b:36},H=m.t+m.b+cfg.rows.length*rh;
+  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":cfg.aria||"Graf"});
+  var pw=W-m.l-m.r;
+  var cols=["var(--s0)","var(--grid)","var(--s1)"];
+  var txt=["#fff","var(--ink)","#fff"];
+  var defs=el("defs");var pt=el("pattern",{id:"hf",width:6,height:6,patternUnits:"userSpaceOnUse",patternTransform:"rotate(45)"});
+  pt.appendChild(el("rect",{width:3,height:6,fill:"rgba(255,255,255,.35)"}));defs.appendChild(pt);svg.appendChild(defs);
+  [0,25,50,75,100].forEach(function(v){var x=m.l+pw*v/100;
+    svg.appendChild(el("line",{x1:x,x2:x,y1:m.t,y2:H-m.b,"class":"gridl"}));
+    svg.appendChild(el("text",{x:x,y:H-m.b+14,"text-anchor":"middle"},v+" %"));});
+  svg.appendChild(el("text",{x:m.l+pw/2,y:H-4,"text-anchor":"middle","class":"mut"},"podíl partií"));
+  cfg.rows.forEach(function(r,ri){
+    var y=m.t+ri*rh,x=m.l;
+    svg.appendChild(el("text",{x:m.l-6,y:y+rh/2+3,"text-anchor":"end"},String(r.label)));
+    var tot=r.parts.reduce(function(a,b){return a+(b||0);},0)||100;
+    r.parts.forEach(function(v,pi){var w=pw*(v||0)/tot;
+      var rc=el("rect",{x:x,y:y+2,width:w,height:rh-4,style:"fill:"+cols[pi]});rc.appendChild(el("title",{},cfg.names[pi]+", k = "+r.label+": "+fmt(v)+" %"));svg.appendChild(rc);
+      if(pi===2)svg.appendChild(el("rect",{x:x,y:y+2,width:w,height:rh-4,fill:"url(#hf)"}));
+      if(w>34)svg.appendChild(el("text",{x:x+w/2,y:y+rh/2+3,"text-anchor":"middle",style:"fill:"+txt[pi]+";font-size:10.5px"},fmt(v,0)));
+      x+=w;});
+  });
+  svg.appendChild(el("text",{x:12,y:m.t+8,"class":"mut",transform:"translate(0,0)"},""));
+  box.appendChild(svg);
+  var lg=html("div","legend");cfg.names.forEach(function(n,i){var sp=html("span");var sv=el("svg",{width:16,height:14,viewBox:"0 0 16 14","aria-hidden":"true"});
+    sv.appendChild(el("rect",{x:1,y:1,width:14,height:12,style:"fill:"+cols[i]}));sp.appendChild(sv);sp.appendChild(document.createTextNode(n));lg.appendChild(sp);});
+  var ax=html("span","small","Osa y: paměť k (počet karet).");lg.appendChild(ax);
+  box.appendChild(lg);
+}
+function heatmap(box,ks,win,draw){
+  box.innerHTML="";
+  if(!ks||!win||!win.length){noData(box);return;}
+  var t=html("table","hm");t.setAttribute("aria-label","Procento výher hráče v řádku proti hráči ve sloupci");
+  var thead=html("tr");thead.appendChild(html("th",null,"A \\ B"));ks.forEach(function(k){var th=html("th",null,String(k));th.setAttribute("scope","col");th.style.position="static";thead.appendChild(th);});
+  t.appendChild(thead);
+  win.forEach(function(row,i){var tr=html("tr");var th=html("th",null,String(ks[i]));th.setAttribute("scope","row");tr.appendChild(th);
+    row.forEach(function(v,j){var td=html("td",null,fmt(v,0));
+      var a=Math.min(1,Math.abs(v-50)/50)*0.75;
+      td.style.background=v>=50?"rgba(35,90,140,"+a+")":"rgba(190,60,50,"+a+")";
+      if(a>.45)td.style.color="#fff";
+      td.title="Paměť "+ks[i]+" proti "+ks[j]+": výhra "+fmt(v)+" %"+(draw&&draw[i]?", remíza "+fmt(draw[i][j])+" %":"");
+      tr.appendChild(td);});t.appendChild(tr);});
+  box.appendChild(t);
+  box.appendChild(html("p","small","Modrá: hráč v řádku vyhrává častěji, červená: častěji prohrává. Čísla jsou procenta výher."));
+}
+function mapSeries(obj,key,xk,yk){
+  var out=[];if(!obj||typeof obj!=="object")return out;
+  ["16","36","64"].forEach(function(n){var a=obj[n];if(!a||!a.length)return;
+    out.push({name:NLAB(n),i:NCOL[n],pts:a.filter(function(r){return r[xk]!=null&&r[yk]!=null;}).map(function(r){return {x:r[xk],y:r[yk]};})});});
+  return out;
+}
+function metaNotes(){
+  var mt=D.meta,txt="";
+  if(mt){txt="Výsledky vznikly simulací: "+(mt.games_matrix!=null?mt.games_matrix.toLocaleString("cs-CZ")+" partií na políčko matice":"")+(mt.games_other!=null?(mt.games_matrix!=null?", ":"")+mt.games_other.toLocaleString("cs-CZ")+" partií na ostatní bod":"")+(mt.seed!=null?" (seed "+mt.seed+")":"")+(mt.generated?", vygenerováno "+String(mt.generated).slice(0,10):"")+".";}
+  else txt="Počet partií se doplní spolu s daty.";
+  document.querySelectorAll(".meta-note").forEach(function(n){n.textContent=txt;});
+}
+function drawStatic(){
+  lineChart($("#c-plus"),{series:mapSeries(D.plus_one,0,"k","win"),xlabel:"paměť k (počet karet)",xname:"k",ylabel:"výhry hráče s k+1 proti k (%)",hline:50,hlabel:"50 %",unit:" %",id:"p1",aria:"Procento výher hráče s pamětí k+1 proti hráči s pamětí k"});
+  lineChart($("#c-sat"),{series:mapSeries(D.saturation,0,"k","diff"),xlabel:"paměť k (počet karet)",xname:"k",ylabel:"rozdíl párů proti dokonalé paměti",unit:" párů",id:"s1",aria:"Průměrný rozdíl párů proti dokonalé paměti"});
+  if(D.matrix&&D.matrix.ks&&D.matrix.win)heatmap($("#c-matrix"),D.matrix.ks,D.matrix.win,D.matrix.draw);else noData($("#c-matrix"));
+  var tac=mapSeries(D.tactic,0,"k","win");
+  barChart($("#c-tactic"),{series:tac,xlabel:"paměť k (počet karet)",xname:"k",ylabel:"výhry taktika (%)",hline:50,hlabel:"50 %",unit:" %",id:"t1",aria:"Procento výher taktického hráče proti poctivému se stejnou pamětí"});
+  var tv=$("#c-tvm");tv.innerHTML="";
+  if(D.tactic_vs_memory&&D.tactic_vs_memory.length){
+    var t=html("table","tb");var h=html("tr");["Paměť k","Taktik proti k+1: výhry %","remíza %","Taktik proti k+2: výhry %","remíza %"].forEach(function(x){h.appendChild(html("th",null,x));});t.appendChild(h);
+    D.tactic_vs_memory.forEach(function(r){var tr=html("tr");var a=r.vs_plus1||{},b=r.vs_plus2||{};
+      [r.k,fmt(a.win),fmt(a.draw),fmt(b.win),fmt(b.draw)].forEach(function(x){tr.appendChild(html("td",null,String(x)));});t.appendChild(tr);});
+    tv.appendChild(t);
+  } else noData(tv);
+  lineChart($("#c-dplus"),{series:mapSeries(D.decay_plus,0,"h","win"),xlabel:"hloubka paměti h",xname:"h",ylabel:"výhry h+1 proti h (%)",hline:50,hlabel:"50 %",unit:" %",id:"d1",aria:"Procento výher při slábnoucí paměti h+1 proti h"});
+  lineChart($("#c-dtac"),{series:mapSeries(D.decay_tactic,0,"h","win"),xlabel:"hloubka paměti h",xname:"h",ylabel:"výhry taktika (%)",hline:50,hlabel:"50 %",unit:" %",id:"d2",aria:"Procento výher taktika při slábnoucí paměti"});
+}
+function drawFirst(n){
+  document.querySelectorAll("#s3 .switch .btn").forEach(function(b){b.setAttribute("aria-pressed",b.getAttribute("data-n")===String(n)?"true":"false");});
+  var a=D.first&&D.first[String(n)];var box=$("#c-first");
+  if(!a||!a.length){noData(box);return;}
+  stackedBars(box,{names:["Začínající vyhrál","Remíza","Druhý vyhrál"],aria:"Podíl výher začínajícího a druhého hráče",
+    rows:a.map(function(r){return {label:r.k,parts:[r.first,r.draw,r.second]};})});
+}
+/* =================== HRA =================== */
+var SYMS=[["🐶","pes"],["🐱","kočka"],["🐭","myš"],["🐰","králík"],["🦊","liška"],["🐻","medvěd"],["🐼","panda"],["🐸","žába"],["🐵","opice"],["🐔","slepice"],["🐧","tučňák"],["🐢","želva"],["🐙","chobotnice"],["🦋","motýl"],["🐞","beruška"],["🐝","včela"],
+ ["🍎","jablko"],["🍌","banán"],["🍒","třešně"],["🍇","hrozny"],["🍋","citron"],["🍓","jahoda"],["🥕","mrkev"],["🌽","kukuřice"],
+ ["⚽","míč"],["🔑","klíč"],["⭐","hvězda"],["🎈","balonek"],["☂️","deštník"],["🚲","kolo"],["🎸","kytara"],["⏰","budík"]];
+var G=null,gid=0,opps=[];
+var boardEl=$("#board"),statusEl=$("#status");
+var elephant=false;
+function oppK(){return elephant?Infinity:+$("#mem").value;}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+function sleep(ms,id){return new Promise(function(res){setTimeout(function(){res(G&&G.id===id);},ms);});}
+function partner(p){var v=G.deck[p];for(var i=0;i<G.N;i++)if(i!==p&&G.deck[i]===v)return i;return -1;}
+function memSet(k){var s=new Set();for(var i=G.log.length-1;i>=0&&s.size<k;i--)s.add(G.log[i]);var out=new Set();s.forEach(function(p){if(G.state[p]!==2)out.add(p);});return out;}
+function depth(p,excl){var s=new Set();for(var i=G.lastIdx[p]+1;i<G.log.length;i++){var q=G.log[i];if(q!==p&&excl.indexOf(q)<0)s.add(q);}return s.size;}
+
+function cardLabel(i){
+  var cols=Math.sqrt(G.N),r=Math.floor(i/cols)+1,c=i%cols+1,st=G.state[i];
+  var s="karta řádek "+r+", sloupec "+c+", ";
+  if(st===0)return s+"zakrytá";
+  var sym=SYMS[G.sym[G.deck[i]]];
+  return s+"obrázek "+sym[1]+(st===2?" (již odebraná dvojice)":"");
+}
+function renderCard(i){
+  var b=boardEl.children[i];if(!b)return;
+  var st=G.state[i];
+  b.classList.toggle("up",st!==0);b.classList.toggle("matched",st===2);
+  b.disabled=(st===2);
+  b.setAttribute("aria-label",cardLabel(i));
+}
+function renderScore(){
+  $("#scMe").textContent=G.scores[0];$("#scBot").textContent=G.scores[1];
+  $("#plMe").classList.toggle("on",!G.over&&G.turn===0);$("#plBot").classList.toggle("on",!G.over&&G.turn===1);
+}
+function setStatus(t){statusEl.textContent=t;}
+function newGame(){
+  var N=+$("#size").value;gid++;
+  var pairs=N/2,syms=shuffle(SYMS.map(function(_,i){return i;})).slice(0,pairs);
+  var deck=[];for(var i=0;i<pairs;i++){deck.push(i,i);}shuffle(deck);
+  var st=$("#starter").value;var turn=st==="me"?0:st==="bot"?1:(Math.random()<.5?0:1);
+  G={id:gid,N:N,deck:deck,sym:syms,state:new Array(N).fill(0),log:[],lastIdx:new Array(N).fill(-1),scores:[0,0],turn:turn,busy:false,first:null,
+     pend1:null,pend2:null,over:false,pairsLeft:pairs,k:oppK(),tactic:$("#tactic").checked};
+  boardEl.innerHTML="";boardEl.style.setProperty("--cols",Math.sqrt(N));
+  for(var i=0;i<N;i++){
+    var b=document.createElement("button");b.type="button";b.className="card";b.dataset.i=i;
+    b.innerHTML='<span class="inner"><span class="face front"></span><span class="face back"></span></span>';
+    b.lastChild.lastChild.textContent=SYMS[syms[deck[i]]][0];
+    b.addEventListener("click",onCard);boardEl.appendChild(b);
+  }
+  for(var i=0;i<N;i++)renderCard(i);
+  $("#botName").textContent="Soupeř ("+(G.k===Infinity?"Slon":G.k+" "+pl(G.k))+(G.tactic?", taktik":"")+")";
+  renderScore();renderMemPanel();
+  nextTurn();
+}
+function nextTurn(){
+  if(!G||G.over)return;
+  renderScore();
+  if(G.turn===0){G.busy=false;G.first=null;G.pend1=null;humanTurnStart();setStatus("Jste na tahu: otočte první kartu.");}
+  else{G.busy=true;setStatus("Soupeř přemýšlí…");botTurn();}
+}
+function humanTurnStart(){
+  G.pend2=null;var best=null;
+  for(var p=0;p<G.N;p++){
+    if(G.state[p]!==0||G.lastIdx[p]<0)continue;var q=partner(p);if(q<p||G.state[q]!==0||G.lastIdx[q]<0)continue;
+    var d=Math.max(depth(p,[]),depth(q,[]));if(best===null||d<best)best=d; // druhá karta dvojice také zabírá místo v paměti
+  }
+  if(best!==null)G.pend2={d:best};
+}
+function flip(p){G.state[p]=1;G.lastIdx[p]=G.log.length;G.log.push(p);renderCard(p);}
+function onCard(e){
+  var p=+e.currentTarget.dataset.i;
+  if(!G||G.over||G.busy||G.turn!==0||G.state[p]!==0)return;
+  if(G.first===null){
+    // šance trefit dvojici bez paměti: 1 / (počet zakrytých karet - 1)
+    var down=0;for(var z=0;z<G.N;z++)if(G.state[z]===0)down++;
+    G.luck=Math.min(0.9,Math.max(0.02,1/Math.max(1,down-1)));
+    if(!G.pend2){var q=partner(p);if(G.lastIdx[q]>=0&&G.state[q]===0&&G.lastIdx[p]<0)G.pend1={d:depth(q,[p]),partner:q};else G.pend1=null;}
+    flip(p);G.first=p;setStatus("Otočte druhou kartu.");
+  }else{
+    var a=G.first;flip(p);G.first=null;
+    var match=G.deck[a]===G.deck[p];
+    if(G.pend2)opps.push({d:G.pend2.d,ok:match,luck:G.luck});
+    else if(G.pend1)opps.push({d:G.pend1.d,ok:p===G.pend1.partner,luck:G.luck});
+    G.pend1=null;G.pend2=null;
+    resolve(0,a,p,match);
+  }
+}
+async function resolve(player,a,b,match){
+  var id=G.id;
+  if(match){
+    G.state[a]=2;G.state[b]=2;G.scores[player]++;G.pairsLeft--;renderCard(a);renderCard(b);renderScore();
+    if(G.pairsLeft===0){endGame();return;}
+    if(player===0){G.busy=false;G.pend2=null;humanTurnStart();setStatus("Dvojice! Hrajete znovu.");renderMemPanel();}
+    else{setStatus("Soupeř našel dvojici a hraje znovu.");}
+    return;
+  }
+  G.busy=true;setStatus(player===0?"Nesedí.":"Soupeř nenašel dvojici.");
+  if(!(await sleep(player===0?950:1100,id)))return;
+  G.state[a]=0;G.state[b]=0;renderCard(a);renderCard(b);
+  G.turn=1-player;renderMemPanel();nextTurn();
+}
+async function botTurn(){
+  var id=G.id;
+  while(true){
+    if(!(await sleep(700,id)))return;
+    var mem=memSet(G.k),a=-1,b=-1;
+    // známý pár
+    var byVal={};mem.forEach(function(p){var v=G.deck[p];(byVal[v]=byVal[v]||[]).push(p);});
+    var known=Object.keys(byVal).filter(function(v){return byVal[v].length===2;});
+    if(known.length){var pr=byVal[pick(known)];a=pr[0];b=pr[1];}
+    else{
+      var unk=[],down=[];for(var p=0;p<G.N;p++){if(G.state[p]===0){down.push(p);if(!mem.has(p))unk.push(p);}}
+      a=pick(unk.length?unk:down);
+    }
+    flip(a);setStatus("Soupeř otočil kartu.");
+    if(!(await sleep(700,id)))return;
+    if(b<0){
+      var pa=partner(a);
+      if(mem.has(pa)&&G.state[pa]===0)b=pa;
+      else{
+        var cand=[];
+        if(G.tactic){mem.forEach(function(p){if(p!==a&&G.state[p]===0)cand.push(p);});}
+        if(!cand.length){for(var p=0;p<G.N;p++)if(G.state[p]===0&&p!==a&&!mem.has(p))cand.push(p);}
+        if(!cand.length){for(var p=0;p<G.N;p++)if(G.state[p]===0&&p!==a)cand.push(p);}
+        b=pick(cand);
+      }
+    }
+    flip(b);
+    var match=G.deck[a]===G.deck[b];
+    if(match){
+      if(!(await sleep(700,id)))return;
+      G.state[a]=2;G.state[b]=2;G.scores[1]++;G.pairsLeft--;renderCard(a);renderCard(b);renderScore();
+      if(G.pairsLeft===0){endGame();return;}
+      setStatus("Soupeř našel dvojici a hraje znovu.");
+      continue;
+    }
+    resolve(1,a,b,false);return;
+  }
+}
+function endGame(){
+  G.over=true;G.busy=true;renderScore();
+  var m=G.scores[0],o=G.scores[1];
+  setStatus(m>o?"Konec hry: vyhráli jste "+m+" : "+o+".":m<o?"Konec hry: vyhrál soupeř "+o+" : "+m+".":"Konec hry: remíza "+m+" : "+o+".");
+  renderMemPanel();
+}
+/* ---------- odhad paměti ---------- */
+function estimate(list,maxK){
+  var best=-Infinity,ll=[];
+  for(var k=1;k<=maxK;k++){var s=0;list.forEach(function(o){var p=o.d<k?0.9:(o.luck!=null?o.luck:0.05);s+=Math.log(o.ok?p:1-p);});ll[k]=s;if(s>best)best=s;}
+  var khat=1;for(var k=1;k<=maxK;k++){if(ll[k]>=best-1e-9){khat=k;break;}}
+  var lo=maxK,hi=1;for(var k=1;k<=maxK;k++){if(ll[k]>=best-Math.log(8)){lo=Math.min(lo,k);hi=Math.max(hi,k);}}
+  return {khat:khat,lo:lo,hi:hi,maxK:maxK};
+}
+function oppChart(box,list,est){
+  box.innerHTML="";
+  var W=480,H=190,m={l:62,r:12,t:12,b:40},pw=W-m.l-m.r,ph=H-m.t-m.b;
+  var svg=el("svg",{viewBox:"0 0 "+W+" "+H,role:"img","aria-label":"Příležitosti podle hloubky: nahoře nalezené dvojice, dole nenalezené"});
+  var maxd=Math.max(8,Math.max.apply(null,list.map(function(o){return o.d;})))+1;
+  function sx(d){return m.l+pw*(d+.5)/(maxd+1);}
+  var step=Math.max(1,Math.ceil(maxd/12));
+  for(var d=0;d<=maxd;d+=step){svg.appendChild(el("text",{x:sx(d),y:H-m.b+15,"text-anchor":"middle"},String(d)));}
+  svg.appendChild(el("text",{x:m.l+pw/2,y:H-5,"text-anchor":"middle","class":"mut"},"hloubka d (kolik jiných karet bylo ukázáno od té dvojice)"));
+  svg.appendChild(el("line",{x1:m.l,x2:W-m.r,y1:m.t+ph/2,y2:m.t+ph/2,"class":"gridl"}));
+  svg.appendChild(el("line",{x1:m.l,x2:W-m.r,y1:H-m.b,y2:H-m.b,"class":"axis"}));
+  svg.appendChild(el("text",{x:m.l-6,y:m.t+ph*.25+4,"text-anchor":"end"},"našel"));
+  svg.appendChild(el("text",{x:m.l-6,y:m.t+ph*.75+4,"text-anchor":"end"},"nenašel"));
+  var vx=m.l+pw*(est.khat-.5+.5)/(maxd+1);
+  svg.appendChild(el("line",{x1:vx,x2:vx,y1:m.t,y2:H-m.b,style:"stroke:var(--red);stroke-width:2"}));
+  svg.appendChild(el("text",{x:vx+4,y:m.t+10,style:"fill:var(--red);font-weight:700"},"k̂ = "+est.khat));
+  list.forEach(function(o,i){
+    var jit=((i*37)%11)/11-.5;var y=(o.ok?m.t+ph*.25:m.t+ph*.75)+jit*ph*.35;
+    var c=el("circle",{cx:sx(o.d)+(((i*53)%7)-3)*1.2,cy:y,r:3.6,style:"fill:"+(o.ok?"var(--s0)":"var(--s2)")+";fill-opacity:.75;stroke:var(--paper);stroke-width:.8"});
+    c.appendChild(el("title",{},"hloubka "+o.d+": "+(o.ok?"našel":"nenašel")));svg.appendChild(c);
+  });
+  box.appendChild(svg);
+}
+function renderMemPanel(){
+  var pn=$("#memPanel"),body=$("#memBody");
+  var n=opps.length,show=n>=6||(G&&G.over&&n>0);
+  if(!G){pn.hidden=true;return;}
+  pn.hidden=false;body.innerHTML="";
+  if(!show){
+    body.appendChild(html("p","small","Zatím máme "+n+" "+(n===1?"příležitost":n<5&&n>1?"příležitosti":"příležitostí")+" k odhadu; odhad se zobrazí od šesti. Příležitost vznikne, když máte najít dvojici, kterou už někdo ukázal."));
+    if(n>0||G.over){var r0=html("button","btn","Vynulovat");r0.type="button";r0.onclick=function(){opps=[];renderMemPanel();};if(n>0)body.appendChild(r0);}
+    return;
+  }
+  var est=estimate(opps,64);
+  var line=html("p","est");
+  var rng=est.hi>=est.maxK?("nejspíš "+est.lo+" a více"):(est.lo===est.hi?"nejspíš právě "+est.lo:"nejspíš "+est.lo+"–"+est.hi);
+  line.textContent="Odhad: asi "+est.khat+" "+pl(est.khat)+", "+rng+".";
+  body.appendChild(line);
+  body.appendChild(html("p","small","Podklad: "+n+" "+(n===1?"příležitost":n<5?"příležitosti":"příležitostí")+" z této a předchozích partií."));
+  var cb=html("div","chartbox");body.appendChild(cb);oppChart(cb,opps,est);
+  var lg=html("div","legend");lg.innerHTML='<span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" style="fill:var(--s0)"/></svg>našel</span><span><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" style="fill:var(--s2)"/></svg>nenašel</span><span><svg width="16" height="12" aria-hidden="true"><line x1="8" x2="8" y1="0" y2="12" style="stroke:var(--red);stroke-width:2"/></svg>odhad k̂</span>';
+  body.appendChild(lg);
+  body.appendChild(html("p","small","Odhad z jedné partie je hrubý; opakované partie se sčítají."));
+  // kalibrace (sim/calibrate.py): nad touto hranicí odhad nadsazuje, hlavně na menších deskách
+  var capK=G.N===16?5:G.N===36?8:14;
+  if(est.khat>=capK)body.appendChild(html("p","small","U takto dobré paměti odhad nadsazuje, při zkoušce na modelových hráčích až o polovinu. Berte ho jako „"+capK+" karet nebo víc“; na větším pexesu vyjde přesněji."));
+  if(G.over&&D.matrix&&D.matrix.ks&&D.matrix.win&&G.N===64&&!G.tactic){
+    var ks=D.matrix.ks;
+    var near=function(v){var bi=0,bd=Infinity;ks.forEach(function(k,i){var d=Math.abs(k-v);if(d<bd){bd=d;bi=i;}});return bi;};
+    var i=near(est.khat),j=near(G.k===Infinity?1e9:G.k);var w=D.matrix.win[i]&&D.matrix.win[i][j];
+    if(w!=null)body.appendChild(html("p",null,"Podle simulace by hráč s pamětí "+ks[i]+" "+pl(ks[i])+" proti soupeři s pamětí "+ks[j]+" "+pl(ks[j])+" vyhrál asi "+fmt(w,0)+" % partií na 64 karet."));
+  }
+  var r=html("button","btn","Vynulovat");r.type="button";r.onclick=function(){opps=[];renderMemPanel();};body.appendChild(r);
+}
+/* ---------- ovládání ---------- */
+function memLabel(){var k=+$("#mem").value;$("#memOut").textContent=elephant?"dokonalá (Slon)":k+" "+pl(k);
+  document.querySelectorAll(".presets .btn").forEach(function(b){var pk=+b.dataset.k;b.setAttribute("aria-pressed",String(pk===0?elephant:(!elephant&&pk===k)));});}
+$("#mem").addEventListener("input",function(){elephant=false;memLabel();});
+$("#mem").addEventListener("change",function(){elephant=false;memLabel();newGame();});
+document.querySelectorAll(".presets .btn").forEach(function(b){b.addEventListener("click",function(){var k=+b.dataset.k;if(k===0)elephant=true;else{elephant=false;$("#mem").value=k;}memLabel();newGame();});});
+$("#size").addEventListener("change",newGame);$("#tactic").addEventListener("change",newGame);$("#starter").addEventListener("change",newGame);
+$("#newgame").addEventListener("click",newGame);
+boardEl.addEventListener("keydown",function(e){
+  var i=+(document.activeElement&&document.activeElement.dataset.i);if(isNaN(i)||!G)return;
+  var c=Math.sqrt(G.N),t=null;
+  if(e.key==="ArrowRight")t=i+1;else if(e.key==="ArrowLeft")t=i-1;else if(e.key==="ArrowDown")t=i+c;else if(e.key==="ArrowUp")t=i-c;
+  if(t!==null&&t>=0&&t<G.N){e.preventDefault();boardEl.children[t].focus();}
+});
+document.querySelectorAll("#s3 .switch .btn").forEach(function(b){b.addEventListener("click",function(){drawFirst(b.getAttribute("data-n"));});});
+
+memLabel();metaNotes();drawStatic();drawFirst(64);newGame();
+window.__pexeso={get G(){return G;},get opps(){return opps;},estimate:estimate};
+})();
+</script>
+<script data-goatcounter="https://aixp.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

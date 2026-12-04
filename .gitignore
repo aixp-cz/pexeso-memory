@@ -1,0 +1,11 @@
+ABOUT_ME.*
+KICKOFF.md
+KICKOFF2.md
+setup.sh
+setup.ps1
+__pycache__/
+.playwright-mcp/
+_test/*.png
+_test/test.js
+_test/page_script.js
+_test/index_script.js
