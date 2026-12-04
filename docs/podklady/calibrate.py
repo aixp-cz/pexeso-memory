@@ -352,7 +352,7 @@ def main():
                     h, s['med'], s['p10'], s['p90'], s['meanopp'], 100 * s['zero'], 100 * s['lt6']))
             w("")
     txt = "\n".join(L)
-    with open(r"D:\servers\weby\aixp\_arena\claude\results\calibration.txt", "w", encoding="utf-8") as f:
+    with open(os.path.join(RESULTS, "calibration.txt"), "w", encoding="utf-8") as f:
         f.write(txt + "\n")
     print(txt)
 
